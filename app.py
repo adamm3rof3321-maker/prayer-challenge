@@ -1,4 +1,3 @@
-
 import hmac
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -8,12 +7,13 @@ import requests
 import streamlit as st
 from supabase import create_client
 
+
 # ============================================================
-# 1. إعدادات التطبيق
+# 1) إعدادات التطبيق
 # ============================================================
 
 st.set_page_config(
-    page_title="تحدي الصلاة | يوسف وآدم",
+    page_title="تحدي الصلاة | يوسف وآدم ومي وأحمد",
     page_icon="🕌",
     layout="wide",
     initial_sidebar_state="auto",
@@ -22,6 +22,20 @@ st.set_page_config(
 CAIRO_TZ = ZoneInfo("Africa/Cairo")
 CAIRO_CITY = "Cairo"
 CAIRO_COUNTRY = "Egypt"
+
+PRAYERS = {
+    "Fajr": "الفجر",
+    "Dhuhr": "الظهر",
+    "Asr": "العصر",
+    "Maghrib": "المغرب",
+    "Isha": "العشاء",
+}
+
+STATUS_POINTS = {
+    "صليتها في وقتها": 5,
+    "صليتها متأخر": 3,
+    "لم أصلِّ": 0,
+}
 
 USERS = {
     "youssef": {
@@ -34,194 +48,190 @@ USERS = {
         "pin_secret": "ADAM_PIN",
         "color": "#60A5FA",
     },
+    "mai": {
+        "name": "مي",
+        "pin_secret": "MAI_PIN",
+        "color": "#F472B6",
+    },
+    "ahmed": {
+        "name": "أحمد",
+        "pin_secret": "AHMED_PIN",
+        "color": "#FBBF24",
+    },
 }
 
-PRAYERS = [
-    "الفجر 🌅",
-    "الظهر ☀️",
-    "العصر 🌤️",
-    "المغرب 🌇",
-    "العشاء 🌙",
-]
-
-STATUS_ON_TIME = "صلاها في وقتها"
-STATUS_LATE = "صلاها متأخر"
-STATUS_MISSED = "فائتة"
-
-POINTS = {
-    STATUS_ON_TIME: 5,
-    STATUS_LATE: 3,
-    STATUS_MISSED: 0,
-}
 
 # ============================================================
-# 2. التصميم
+# 2) التصميم
 # ============================================================
 
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
 
-html, body, [class*="css"] {
-    font-family: 'Cairo', sans-serif;
-}
+    html, body, [class*="css"], .stApp {
+        font-family: 'Cairo', sans-serif;
+    }
 
-.stApp {
-    background: radial-gradient(
-        circle at 10% 0%,
-        #202b52 0%,
-        #0b1020 42%,
-        #080d18 100%
-    );
-    color: #f8fafc;
-}
+    .stApp {
+        background: linear-gradient(135deg, #07111f, #101d33);
+        color: #f8fafc;
+    }
 
-.main .block-container {
-    direction: rtl;
-    text-align: right;
-    max-width: 1250px;
-    padding-top: 1.3rem;
-    padding-bottom: 2.5rem;
-}
+    .block-container {
+        direction: rtl;
+        text-align: right;
+        padding-top: 1.5rem;
+        padding-bottom: 3rem;
+        max-width: 1200px;
+    }
 
-section[data-testid="stSidebar"] {
-    background: #101a2e;
-    border-left: 1px solid #263653;
-    direction: rtl;
-    text-align: right;
-}
-
-section[data-testid="stSidebar"] > div {
-    direction: rtl;
-    text-align: right;
-}
-
-.hero {
-    background: linear-gradient(
-        120deg,
-        #172554,
-        #312e81 60%,
-        #164e63
-    );
-    border: 1px solid #53648e;
-    border-radius: 22px;
-    padding: 22px;
-    text-align: center;
-    box-shadow: 0 12px 40px #0005;
-    margin-bottom: 18px;
-}
-
-.hero h1 {
-    color: white;
-    font-weight: 800;
-    font-size: 2rem;
-    margin: 0;
-}
-
-.hero p {
-    color: #dbeafe;
-    margin: .35rem 0 0;
-}
-
-[data-testid="stMetric"] {
-    background: #17243a;
-    border: 1px solid #314563;
-    padding: 13px;
-    border-radius: 15px;
-}
-
-[data-testid="stMetricValue"] {
-    color: #6ee7b7;
-}
-
-div.stButton > button {
-    border-radius: 12px;
-    font-weight: 700;
-    min-height: 42px;
-}
-
-section[data-testid="stSidebar"] div[role="radiogroup"] label {
-    padding: 8px 5px;
-}
-
-h1, h2, h3 {
-    color: #f8fafc;
-}
-
-.small-note {
-    color: #b8c7dc;
-    font-size: .9rem;
-}
-
-.prayer-card {
-    background: linear-gradient(145deg, #17243a, #111b2e);
-    border: 1px solid #314563;
-    border-radius: 16px;
-    padding: 14px;
-    text-align: center;
-}
-
-@media (max-width: 768px) {
-    .main .block-container {
-        padding-left: 12px;
-        padding-right: 12px;
-        padding-top: 12px;
-        padding-bottom: 25px;
+    h1, h2, h3, p, label, div {
+        text-align: right;
     }
 
     .hero {
-        padding: 16px;
-        border-radius: 16px;
+        background: linear-gradient(120deg, #142944, #1c3655);
+        border: 1px solid #304968;
+        border-radius: 22px;
+        padding: 25px;
+        margin-bottom: 20px;
+        text-align: right;
     }
 
     .hero h1 {
-        font-size: 1.5rem;
+        color: #ffffff;
+        font-size: 30px;
+        margin-bottom: 8px;
     }
 
     .hero p {
-        font-size: .85rem;
+        color: #cbd5e1;
+        margin: 0;
+    }
+
+    .person-card {
+        background: #14243a;
+        border: 1px solid #2b405e;
+        border-radius: 18px;
+        padding: 18px;
+        margin-bottom: 12px;
+    }
+
+    .person-name {
+        font-size: 19px;
+        font-weight: 800;
+        color: #ffffff;
+    }
+
+    .person-points {
+        font-size: 28px;
+        font-weight: 800;
+        color: #34D399;
+        margin-top: 5px;
+    }
+
+    .small-note {
+        color: #aabbd0;
+        font-size: 13px;
     }
 
     section[data-testid="stSidebar"] {
-        max-width: 85vw;
+        background: #101a2e;
+        border-left: 1px solid #263653;
+        direction: rtl;
+        text-align: right;
     }
 
-    [data-testid="stMetric"] {
-        padding: 9px;
+    section[data-testid="stSidebar"] > div {
+        direction: rtl;
+        text-align: right;
     }
 
-    div.stButton > button {
-        width: 100%;
+    html, body, .stApp {
+        overflow-x: hidden;
     }
-}
 
-html, body, .stApp {
-    overflow-x: hidden;
-}
-</style>
-""", unsafe_allow_html=True)
+    @media (max-width: 768px) {
+        section[data-testid="stSidebar"] {
+            max-width: 85vw;
+        }
+
+        .block-container {
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+
+        .hero h1 {
+            font-size: 23px;
+        }
+    }
+
+    div[data-testid="stMetric"] {
+        background: #14243a;
+        border: 1px solid #2b405e;
+        padding: 15px;
+        border-radius: 15px;
+    }
+
+    div[data-testid="stMetric"] label,
+    div[data-testid="stMetric"] [data-testid="stMetricValue"] {
+        text-align: right;
+    }
+
+    .stButton > button {
+        border-radius: 12px;
+        font-family: 'Cairo', sans-serif;
+        font-weight: 700;
+    }
+
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 
 # ============================================================
-# 3. الاتصال بـ Supabase
+# 3) الاتصال بـ SUPABASE
 # ============================================================
-
-def get_supabase():
-    return create_client(
-        st.secrets["SUPABASE_URL"],
-        st.secrets["SUPABASE_KEY"],
-    )
-
 
 try:
-    supabase = get_supabase()
-except Exception as exc:
-    st.error("مش قادرين نتصل بقاعدة البيانات.")
-    st.caption(f"تفاصيل الخطأ: {exc}")
+    SUPABASE_URL = st.secrets["SUPABASE_URL"]
+    SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
+    supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+except Exception as e:
+    st.error("في مشكلة في إعدادات Supabase أو Secrets.")
+    st.code(str(e))
     st.stop()
 
+
 # ============================================================
-# 4. تسجيل الدخول
+# 4) تاريخ التحدي
 # ============================================================
+
+try:
+    CHALLENGE_START = date.fromisoformat(
+        str(st.secrets["CHALLENGE_START"])
+    )
+except Exception:
+    st.error(
+        "لازم تضيف CHALLENGE_START في Streamlit Secrets "
+        "بصيغة YYYY-MM-DD."
+    )
+    st.stop()
+
+CHALLENGE_END = CHALLENGE_START + timedelta(days=13)
+TODAY = datetime.now(CAIRO_TZ).date()
+MAX_POINTS = 14 * 5 * 5
+
+
+# ============================================================
+# 5) تسجيل الدخول
+# ============================================================
+
+if "logged_user" not in st.session_state:
+    st.session_state.logged_user = None
 
 query_user = str(
     st.query_params.get("user", "youssef")
@@ -230,320 +240,201 @@ query_user = str(
 if query_user not in USERS:
     query_user = "youssef"
 
-if "logged_user" not in st.session_state:
-    st.session_state.logged_user = None
-
-if "login_attempts" not in st.session_state:
-    st.session_state.login_attempts = 0
-
 if (
     st.session_state.logged_user is not None
     and st.session_state.logged_user != query_user
 ):
     st.session_state.logged_user = None
 
-if st.session_state.logged_user is None:
 
+def login_screen():
     user_info = USERS[query_user]
 
     st.markdown(
-        """
+        f"""
         <div class="hero">
             <h1>🕌 تحدي الصلاة</h1>
-            <p>كل يوم خطوة للأفضل</p>
+            <p>أهلاً {user_info['name']}، سجل دخولك وابدأ التحدي.</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    st.subheader(f"أهلاً بيك يا {user_info['name']} 👋")
+    st.subheader(f"تسجيل الدخول - {user_info['name']}")
 
-    st.write("اكتب رقم الـ PIN الخاص بحسابك عشان تسجل دخول.")
+    pin = st.text_input(
+        "اكتب رقم الـ PIN",
+        type="password",
+        max_chars=20,
+    )
 
-    with st.form("login_form"):
-
-        pin = st.text_input(
-            "PIN",
-            type="password",
-            max_chars=30,
-            placeholder="اكتب الـ PIN",
-        )
-
-        submitted = st.form_submit_button(
-            "دخول 🔐",
-            use_container_width=True,
-        )
-
-    if submitted:
-
+    if st.button("دخول", use_container_width=True):
         try:
             correct_pin = str(
                 st.secrets[user_info["pin_secret"]]
             )
 
-        except Exception:
+            if hmac.compare_digest(pin, correct_pin):
+                st.session_state.logged_user = query_user
+                st.rerun()
+            else:
+                st.error("رقم PIN غير صحيح.")
+
+        except KeyError:
             st.error(
-                f"أضف {user_info['pin_secret']} في Secrets الأول."
+                f"مش لاقي {user_info['pin_secret']} في Streamlit Secrets."
             )
 
-        else:
 
-            if hmac.compare_digest(pin, correct_pin):
-
-                st.session_state.logged_user = query_user
-                st.session_state.login_attempts = 0
-
-                st.rerun()
-
-            else:
-
-                st.session_state.login_attempts += 1
-                st.error("الـ PIN مش صحيح. حاول تاني.")
-
-                if st.session_state.login_attempts >= 5:
-                    st.warning(
-                        "وصلت لخمس محاولات. اقفل الصفحة وافتحها تاني."
-                    )
-
-    st.caption(
-        "حساب يوسف: ?user=youssef | حساب آدم: ?user=adam"
-    )
-
+if st.session_state.logged_user is None:
+    login_screen()
     st.stop()
 
-logged_user = st.session_state.logged_user
-my_name = USERS[logged_user]["name"]
 
 # ============================================================
-# 5. تاريخ التحدي
+# 6) بيانات المستخدم الحالي
 # ============================================================
 
-try:
-    challenge_start = date.fromisoformat(
-        str(st.secrets["CHALLENGE_START"])
-    )
-except Exception:
-    st.error(
-        "أضف CHALLENGE_START في Secrets بصيغة YYYY-MM-DD."
-    )
-    st.stop()
+current_user = st.session_state.logged_user
+current_info = USERS[current_user]
+current_name = current_info["name"]
 
-challenge_end = challenge_start + timedelta(days=13)
-week1_end = challenge_start + timedelta(days=6)
-week2_start = challenge_start + timedelta(days=7)
-
-today_cairo = datetime.now(CAIRO_TZ).date()
 
 # ============================================================
-# 6. دوال البيانات والحسابات
+# 7) جلب بيانات الصلوات من SUPABASE
 # ============================================================
 
-def normalize_status(raw):
-
-    mapping = {
-        "on_time": STATUS_ON_TIME,
-        "late": STATUS_LATE,
-        "missed": STATUS_MISSED,
-        "لم يصلِّ": STATUS_MISSED,
-        "لم يصلي": STATUS_MISSED,
-        "صلاها في وقتها": STATUS_ON_TIME,
-        "صلاها متأخر": STATUS_LATE,
-        "قضاها بعد الشروق": STATUS_LATE,
-        "فائتة": STATUS_MISSED,
-    }
-
-    return mapping.get(str(raw), str(raw))
-
-
-def fetch_all():
-
-    response = (
+@st.cache_data(ttl=30, show_spinner=False)
+def fetch_all_logs(start_date, end_date):
+    result = (
         supabase.table("prayer_logs")
-        .select(
-            "username, prayer_date, prayer_name, status, points, updated_at"
-        )
-        .gte(
-            "prayer_date",
-            challenge_start.isoformat(),
-        )
-        .lte(
-            "prayer_date",
-            challenge_end.isoformat(),
-        )
-        .order("prayer_date")
+        .select("*")
+        .gte("prayer_date", start_date)
+        .lte("prayer_date", end_date)
         .execute()
     )
 
-    rows = response.data or []
-    df = pd.DataFrame(rows)
+    return result.data or []
 
-    if not df.empty:
+
+def get_logs():
+    try:
+        rows = fetch_all_logs(
+            CHALLENGE_START.isoformat(),
+            CHALLENGE_END.isoformat(),
+        )
+
+        df = pd.DataFrame(rows)
+
+        if df.empty:
+            return pd.DataFrame(
+                columns=[
+                    "username",
+                    "prayer_date",
+                    "prayer_name",
+                    "status",
+                    "points",
+                ]
+            )
 
         df["prayer_date"] = pd.to_datetime(
             df["prayer_date"]
         ).dt.date
 
         df["points"] = pd.to_numeric(
-            df["points"],
-            errors="coerce",
-        ).fillna(0).astype(int)
+            df["points"], errors="coerce"
+        ).fillna(0)
 
-        df["display_status"] = df["status"].apply(
-            normalize_status
+        return df
+
+    except Exception as e:
+        st.error("حصلت مشكلة أثناء تحميل البيانات من Supabase.")
+        st.code(str(e))
+        return pd.DataFrame(
+            columns=[
+                "username",
+                "prayer_date",
+                "prayer_name",
+                "status",
+                "points",
+            ]
         )
 
-    return df
 
+# ============================================================
+# 8) حفظ الصلاة
+# ============================================================
 
-def save_log(username, prayer_day, prayer_name, status):
+def save_prayer(username, prayer_day, prayer_name, status):
+    points = STATUS_POINTS[status]
 
-    payload = {
+    record = {
         "username": username,
         "prayer_date": prayer_day.isoformat(),
         "prayer_name": prayer_name,
         "status": status,
-        "points": POINTS[status],
+        "points": points,
+        "updated_at": datetime.now(CAIRO_TZ).isoformat(),
     }
 
-    supabase.table("prayer_logs").upsert(
-        payload,
-        on_conflict="username,prayer_date,prayer_name",
-    ).execute()
+    try:
+        supabase.table("prayer_logs").upsert(
+            record,
+            on_conflict="username,prayer_date,prayer_name",
+        ).execute()
+
+        fetch_all_logs.clear()
+        return True
+
+    except Exception as e:
+        st.error("لم نقدر نحفظ الصلاة.")
+        st.code(str(e))
+        return False
 
 
-def points_for_period(df, username, start, end):
+# ============================================================
+# 9) حساب النقاط
+# ============================================================
 
+def user_total_points(df, username):
     if df.empty:
         return 0
 
-    rows = df[
-        (df.username == username)
-        & (df.prayer_date >= start)
-        & (df.prayer_date <= end)
-    ]
-
-    return int(rows.points.sum())
+    user_df = df[df["username"] == username]
+    return int(user_df["points"].sum())
 
 
-def day_rows(df, username, day):
-
-    if df.empty:
-        return pd.DataFrame()
-
-    return df[
-        (df.username == username)
-        & (df.prayer_date == day)
-    ]
-
-
-def status_for(df, username, day, prayer):
-
-    rows = day_rows(df, username, day)
-
-    if rows.empty:
-        return None
-
-    match = rows[rows.prayer_name == prayer]
-
-    if match.empty:
-        return None
-
-    row = match.iloc[0]
-
-    return (
-        normalize_status(row.status),
-        int(row.points),
-    )
-
-
-def count_status(
-    df,
-    username,
-    start,
-    end,
-    wanted_status=None,
-):
-
+def user_prayer_count(df, username):
     if df.empty:
         return 0
 
-    rows = df[
-        (df.username == username)
-        & (df.prayer_date >= start)
-        & (df.prayer_date <= end)
+    user_df = df[
+        (df["username"] == username)
+        & (df["status"].isin(STATUS_POINTS.keys()))
     ]
 
-    if wanted_status:
-        rows = rows[
-            rows.display_status == wanted_status
-        ]
-
-    return len(rows)
+    return len(user_df)
 
 
-def report_table(df, username, start, end):
+def get_user_day_points(df, username, selected_day):
+    if df.empty:
+        return 0
 
-    records = []
+    selected = df[
+        (df["username"] == username)
+        & (df["prayer_date"] == selected_day)
+    ]
 
-    for offset in range((end - start).days + 1):
-
-        current = start + timedelta(days=offset)
-
-        record = {
-            "اليوم": current.strftime("%A %d/%m"),
-            "إجمالي النقاط": points_for_period(
-                df,
-                username,
-                current,
-                current,
-            ),
-        }
-
-        for prayer in PRAYERS:
-
-            result = status_for(
-                df,
-                username,
-                current,
-                prayer,
-            )
-
-            if result:
-                record[prayer] = (
-                    f"{result[0]} ({result[1]} نقطة)"
-                )
-            else:
-                record[prayer] = "لم يتسجل"
-
-        records.append(record)
-
-    return pd.DataFrame(records)
+    return int(selected["points"].sum())
 
 
 # ============================================================
-# 7. تحميل البيانات
-# ============================================================
-
-try:
-    data = fetch_all()
-
-except Exception as exc:
-    st.error(
-        "حصلت مشكلة أثناء قراءة البيانات من Supabase."
-    )
-    st.caption(f"تفاصيل الخطأ: {exc}")
-    st.stop()
-
-# ============================================================
-# 8. مواقيت الصلاة - نظام 12 ساعة
+# 10) مواقيت الصلاة في القاهرة
 # ============================================================
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def get_cairo_prayer_times(day_text):
-
-    url = (
-        f"https://api.aladhan.com/v1/timingsByCity/{day_text}"
-    )
+    url = f"https://api.aladhan.com/v1/timingsByCity/{day_text}"
 
     response = requests.get(
         url,
@@ -556,13 +447,10 @@ def get_cairo_prayer_times(day_text):
     )
 
     response.raise_for_status()
-
     payload = response.json()
 
     if payload.get("code") != 200:
-        raise ValueError(
-            "خدمة مواقيت الصلاة رجعت استجابة غير متوقعة."
-        )
+        raise ValueError("خدمة مواقيت الصلاة رجعت استجابة غير متوقعة.")
 
     raw = payload["data"]["timings"]
 
@@ -575,22 +463,16 @@ def get_cairo_prayer_times(day_text):
         "Isha",
     ]
 
-    # نحتفظ بالوقت الأصلي بالدقائق للحسابات
-    # ونضيف وقت العرض بنظام 12 ساعة.
-
     result = {}
 
     for key in wanted:
-
         original_time = raw[key].split(" ")[0]
-
         hour, minute = original_time.split(":")[:2]
-        hour = int(hour)
 
+        hour = int(hour)
         period = "AM" if hour < 12 else "PM"
 
         display_hour = hour % 12
-
         if display_hour == 0:
             display_hour = 12
 
@@ -602,648 +484,530 @@ def get_cairo_prayer_times(day_text):
     return result
 
 
-def time_to_minutes(value):
-
-    hour, minute = value.split(":")[:2]
-
-    return int(hour) * 60 + int(minute)
-
-
 def render_prayer_times():
+    st.subheader("🕒 مواقيت الصلاة - القاهرة")
 
-    st.header("🕰️ مواعيد الصلاة")
-
-    st.caption(
-        f"المواعيد لمدينة القاهرة — "
-        f"{today_cairo.strftime('%d/%m/%Y')}"
+    selected_date = st.date_input(
+        "اختار اليوم",
+        value=TODAY,
+        key="prayer_times_date",
     )
 
     try:
-
         timings = get_cairo_prayer_times(
-            today_cairo.strftime("%d-%m-%Y")
+            selected_date.strftime("%d-%m-%Y")
         )
 
-    except Exception as exc:
+        prayer_order = [
+            ("Fajr", "الفجر"),
+            ("Sunrise", "الشروق"),
+            ("Dhuhr", "الظهر"),
+            ("Asr", "العصر"),
+            ("Maghrib", "المغرب"),
+            ("Isha", "العشاء"),
+        ]
 
-        st.error(
-            "مش قادرين نجيب مواقيت الصلاة دلوقتي. "
-            "اتأكد من الإنترنت وجرب تحديث الصفحة."
-        )
+        cols = st.columns(3)
 
-        st.caption(f"التفاصيل التقنية: {exc}")
+        for index, (key, arabic_name) in enumerate(prayer_order):
+            with cols[index % 3]:
+                st.metric(
+                    arabic_name,
+                    timings[key]["12"],
+                )
 
-        return
+        if selected_date == TODAY:
+            now = datetime.now(CAIRO_TZ)
+            upcoming = None
 
-    display_names = {
-        "Fajr": "الفجر 🌅",
-        "Sunrise": "الشروق ☀️",
-        "Dhuhr": "الظهر ☀️",
-        "Asr": "العصر 🌤️",
-        "Maghrib": "المغرب 🌇",
-        "Isha": "العشاء 🌙",
-    }
+            for key, arabic_name in prayer_order:
+                if key == "Sunrise":
+                    continue
 
-    cols = st.columns(2)
+                hour, minute = map(
+                    int, timings[key]["24"].split(":")
+                )
 
-    for index, key in enumerate(display_names):
+                prayer_datetime = now.replace(
+                    hour=hour,
+                    minute=minute,
+                    second=0,
+                    microsecond=0,
+                )
 
-        with cols[index % 2]:
+                if prayer_datetime > now:
+                    upcoming = (
+                        arabic_name,
+                        prayer_datetime,
+                        timings[key]["12"],
+                    )
+                    break
 
-            st.metric(
-                display_names[key],
-                timings[key]["12"],
-            )
+            if upcoming:
+                arabic_name, prayer_datetime, display_time = upcoming
+                remaining = prayer_datetime - now
+                total_seconds = int(remaining.total_seconds())
 
-    # حساب الصلاة القادمة باستخدام الوقت الأصلي
-    now = datetime.now(CAIRO_TZ)
+                hours = total_seconds // 3600
+                minutes = (total_seconds % 3600) // 60
 
-    now_minutes = now.hour * 60 + now.minute
+                st.info(
+                    f"الصلاة القادمة: {arabic_name} "
+                    f"الساعة {display_time} "
+                    f"- متبقي {hours} ساعة و{minutes} دقيقة."
+                )
+            else:
+                st.success("انتهت صلوات اليوم. ربنا يتقبل منك ❤️")
 
-    upcoming = []
-
-    for key in [
-        "Fajr",
-        "Dhuhr",
-        "Asr",
-        "Maghrib",
-        "Isha",
-    ]:
-
-        minutes = time_to_minutes(
-            timings[key]["24"]
-        )
-
-        if minutes > now_minutes:
-            upcoming.append((key, minutes))
-
-    if upcoming:
-
-        next_key, next_minutes = upcoming[0]
-
-        remaining = next_minutes - now_minutes
-
-        next_label = display_names[next_key]
-
-        next_time = timings[next_key]["12"]
-
-        hours, mins = divmod(remaining, 60)
-
-        st.success(
-            f"الصلاة القادمة: **{next_label}** "
-            f"الساعة **{next_time}** "
-            f"— متبقي حوالي **{hours} ساعة و{mins} دقيقة**."
-        )
-
-    else:
-
-        fajr_minutes = (
-            time_to_minutes(timings["Fajr"]["24"]) + 24 * 60
-        )
-
-        remaining = fajr_minutes - now_minutes
-
-        hours, mins = divmod(remaining, 60)
-
-        st.success(
-            f"الصلاة القادمة: **الفجر 🌅** "
-            f"الساعة **{timings['Fajr']['12']}** "
-            f"— متبقي حوالي **{hours} ساعة و{mins} دقيقة**."
-        )
-
-    st.info(
-        "المواقيت بتتحدّث من الإنترنت عند فتح الصفحة، "
-        "والمدينة ثابتة على القاهرة."
-    )
+    except Exception as e:
+        st.error("مش قادرين نجيب مواقيت الصلاة دلوقتي.")
+        st.caption(str(e))
 
 
 # ============================================================
-# 9. عنوان التطبيق
+# 11) تحميل البيانات
 # ============================================================
 
-st.markdown(
-    f"""
-    <div class="hero">
-        <h1>🕌 تحدي الصلاة</h1>
-        <p>أهلاً يا {my_name}</p>
-        <p>تحدي 14 يوم بين يوسف وآدم</p>
-        <p>
-            من {challenge_start.strftime('%d/%m/%Y')}
-            إلى {challenge_end.strftime('%d/%m/%Y')}
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True,
+df = get_logs()
+
+
+# ============================================================
+# 12) القائمة الجانبية
+# ============================================================
+
+st.sidebar.markdown("# 🕌 تحدي الصلاة")
+st.sidebar.markdown(f"أهلاً **{current_name}**")
+st.sidebar.caption(
+    f"من {CHALLENGE_START.strftime('%d/%m/%Y')} "
+    f"إلى {CHALLENGE_END.strftime('%d/%m/%Y')}"
 )
 
+page = st.sidebar.radio(
+    "اختار الصفحة",
+    [
+        "الرئيسية",
+        "تسجيل الصلاة",
+        "مواعيد الصلاة",
+        "التقارير",
+        "المقارنة",
+        "الإعدادات",
+    ],
+)
+
+st.sidebar.divider()
+
+if st.sidebar.button("تسجيل الخروج", use_container_width=True):
+    st.session_state.logged_user = None
+    st.rerun()
+
+
 # ============================================================
-# 10. القائمة الجانبية
+# 13) الرئيسية
 # ============================================================
 
-with st.sidebar:
-
-    st.markdown("## 🕌 تحدي الصلاة")
+if page == "الرئيسية":
 
     st.markdown(
-        f"**الحساب الحالي:** {my_name}"
+        f"""
+        <div class="hero">
+            <h1>أهلاً {current_name} 👋</h1>
+            <p>استمر في التحدي، وكل صلاة بتفرق.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    my_points = user_total_points(df, current_user)
+    my_count = user_prayer_count(df, current_user)
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("نقاطك", f"{my_points} / {MAX_POINTS}")
+    col2.metric("الصلوات المسجلة", my_count)
+    col3.metric(
+        "أيام التحدي",
+        f"{(CHALLENGE_END - CHALLENGE_START).days + 1}",
     )
 
     st.divider()
+    st.subheader("🏆 ترتيب التحدي")
 
-    page = st.radio(
-        "اختار القسم",
-        [
-            "🏠 الرئيسية",
-            "🕰️ مواعيد الصلاة",
-            "📝 تسجيل الصلاة",
-            "📊 التقارير والإحصائيات",
-            "🏆 مقارنة يوسف وآدم",
-            "⚙️ الإعدادات",
-        ],
-        label_visibility="collapsed",
-        key="main_navigation",
+    ranking = []
+
+    for username, info in USERS.items():
+        ranking.append({
+            "username": username,
+            "name": info["name"],
+            "points": user_total_points(df, username),
+            "color": info["color"],
+        })
+
+    ranking.sort(
+        key=lambda item: item["points"],
+        reverse=True,
     )
 
-    st.divider()
+    for position, person in enumerate(ranking, start=1):
+        st.markdown(
+            f"""
+            <div class="person-card">
+                <div class="person-name">
+                    {position}. {person['name']}
+                </div>
+                <div class="person-points">
+                    {person['points']} نقطة
+                </div>
+                <div class="small-note">
+                    من أصل {MAX_POINTS} نقطة
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     st.caption(
-        "كل التسجيلات والتقارير مشتركة بين يوسف وآدم."
+        "النقاط: الصلاة في وقتها = 5، المتأخرة = 3، "
+        "والتي لم تُصلَّ = 0."
     )
+
+
+# ============================================================
+# 14) تسجيل الصلاة
+# ============================================================
+
+elif page == "تسجيل الصلاة":
+
+    st.markdown(
+        f"""
+        <div class="hero">
+            <h1>📝 تسجيل الصلاة</h1>
+            <p>سجل صلواتك اليومية يا {current_name}.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    selected_day = st.date_input(
+        "اختار تاريخ الصلاة",
+        value=TODAY,
+        min_value=CHALLENGE_START,
+        max_value=CHALLENGE_END,
+        key="log_date",
+    )
+
+    if not (CHALLENGE_START <= selected_day <= CHALLENGE_END):
+        st.warning("التاريخ لازم يكون داخل فترة التحدي.")
+        st.stop()
+
+    st.info(
+        "اختار حالة كل صلاة، وبعدها اضغط حفظ."
+    )
+
+    existing = df[
+        (df["username"] == current_user)
+        & (df["prayer_date"] == selected_day)
+    ] if not df.empty else pd.DataFrame()
+
+    existing_status = {}
+
+    if not existing.empty:
+        for _, row in existing.iterrows():
+            existing_status[row["prayer_name"]] = row["status"]
+
+    selected_statuses = {}
+
+    for prayer_key, prayer_arabic in PRAYERS.items():
+        previous = existing_status.get(
+            prayer_key,
+            "لم أصلِّ",
+        )
+
+        options = list(STATUS_POINTS.keys())
+
+        if previous not in options:
+            previous = options[2]
+
+        selected_statuses[prayer_key] = st.radio(
+            prayer_arabic,
+            options,
+            index=options.index(previous),
+            horizontal=True,
+            key=f"{current_user}_{selected_day}_{prayer_key}",
+        )
+
+        st.divider()
+
+    expected_points = sum(
+        STATUS_POINTS[value]
+        for value in selected_statuses.values()
+    )
+
+    st.metric("النقاط التي ستحصل عليها", expected_points)
 
     if st.button(
-        "تسجيل خروج 🔒",
+        "💾 حفظ صلوات اليوم",
         use_container_width=True,
     ):
+        success_count = 0
 
-        st.session_state.logged_user = None
+        for prayer_key, status in selected_statuses.items():
+            if save_prayer(
+                current_user,
+                selected_day,
+                prayer_key,
+                status,
+            ):
+                success_count += 1
 
-        st.rerun()
-
-
-# ============================================================
-# 11. حالة التحدي
-# ============================================================
-
-if today_cairo < challenge_start:
-
-    st.info(
-        "التحدي لسه ما بدأش. التسجيل هيكون متاح من يوم البداية."
-    )
-
-elif today_cairo > challenge_end:
-
-    st.info(
-        "فترة التحدي انتهت. تقدروا تراجعوا التقارير النهائية."
-    )
+        if success_count == 5:
+            st.success("تم حفظ صلوات اليوم بنجاح ❤️")
+            st.rerun()
+        else:
+            st.warning(
+                f"تم حفظ {success_count} من أصل 5 صلوات."
+            )
 
 
 # ============================================================
-# 12. الصفحة الرئيسية
+# 15) مواعيد الصلاة
 # ============================================================
 
-if page == "🏠 الرئيسية":
-
-    st.header("🏠 الرئيسية")
-
-    y_total = points_for_period(
-        data,
-        "youssef",
-        challenge_start,
-        challenge_end,
+elif page == "مواعيد الصلاة":
+    st.markdown(
+        """
+        <div class="hero">
+            <h1>🕒 مواعيد الصلاة</h1>
+            <p>مواقيت الصلاة حسب مدينة القاهرة.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
-
-    a_total = points_for_period(
-        data,
-        "adam",
-        challenge_start,
-        challenge_end,
-    )
-
-    if y_total == a_total:
-        leader = "تعادل 🤝"
-    elif y_total > a_total:
-        leader = "يوسف متقدم 🏆"
-    else:
-        leader = "آدم متقدم 🏆"
-
-    c1, c2, c3 = st.columns(3)
-
-    c1.metric("يوسف 💚", f"{y_total} / 350")
-    c2.metric("آدم 💙", f"{a_total} / 350")
-    c3.metric("المنافسة", leader)
-
-    st.subheader(f"أهلاً يا {my_name} 👋")
-
-    st.write(
-        "من هنا تقدر تتابع التحدي وتدخل على أي قسم "
-        "من القائمة الجانبية."
-    )
-
-    st.markdown("#### ملخص سريع")
-
-    today_points = points_for_period(
-        data,
-        logged_user,
-        today_cairo,
-        today_cairo,
-    )
-
-    st.metric(
-        "نقاطك المسجلة النهارده",
-        f"{today_points} / 25",
-    )
-
-    st.caption(
-        "كل صلاة في وقتها = 5 نقاط، "
-        "الصلاة المتأخرة = 3 نقاط، "
-        "الصلاة الفائتة = 0 نقطة."
-    )
-
-    st.info(
-        "افتح «مواعيد الصلاة» لمشاهدة مواقيت القاهرة، "
-        "أو «تسجيل الصلاة» لتسجيل صلواتك."
-    )
-
-
-# ============================================================
-# 13. صفحة مواقيت الصلاة
-# ============================================================
-
-elif page == "🕰️ مواعيد الصلاة":
 
     render_prayer_times()
 
 
 # ============================================================
-# 14. صفحة تسجيل الصلاة
+# 16) التقارير
 # ============================================================
 
-elif page == "📝 تسجيل الصلاة":
+elif page == "التقارير":
 
-    st.header(f"📝 تسجيل صلوات {my_name}")
-
-    default_day = min(
-        max(today_cairo, challenge_start),
-        challenge_end,
+    st.markdown(
+        """
+        <div class="hero">
+            <h1>📊 التقارير</h1>
+            <p>تابع أداء كل شخص خلال فترة التحدي.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
-    selected_day = st.date_input(
-        "اختار اليوم اللي هتسجل صلواته",
-        value=default_day,
-        min_value=challenge_start,
-        max_value=challenge_end,
-        format="DD/MM/YYYY",
+    report_user = st.selectbox(
+        "اختار الشخص",
+        options=list(USERS.keys()),
+        format_func=lambda username: USERS[username]["name"],
+        index=list(USERS.keys()).index(current_user),
     )
 
-    st.caption(
-        "اختار حالة كل صلاة واضغط حفظ. "
-        "تقدر تعدّل التسجيل لو حصل خطأ."
+    report_name = USERS[report_user]["name"]
+
+    user_df = (
+        df[df["username"] == report_user].copy()
+        if not df.empty
+        else pd.DataFrame()
     )
 
-    for prayer in PRAYERS:
+    total = user_total_points(df, report_user)
+    prayer_count = user_prayer_count(df, report_user)
 
-        current = status_for(
-            data,
-            logged_user,
-            selected_day,
-            prayer,
-        )
+    col1, col2, col3 = st.columns(3)
 
-        with st.container(border=True):
+    col1.metric("إجمالي النقاط", total)
+    col2.metric("الصلوات المسجلة", prayer_count)
+    col3.metric("أقصى نقاط", MAX_POINTS)
 
-            st.markdown(f"### {prayer}")
+    st.subheader(f"تقرير {report_name}")
 
-            if current:
-
-                st.caption(
-                    f"التسجيل الحالي: {current[0]} "
-                    f"— {current[1]} نقطة"
-                )
-
-                default_index = [
-                    STATUS_ON_TIME,
-                    STATUS_LATE,
-                    STATUS_MISSED,
-                ].index(current[0])
-
-            else:
-
-                st.caption(
-                    "لسه مفيش تسجيل للصلاة دي."
-                )
-
-                default_index = 0
-
-            choice = st.radio(
-                "حالة الصلاة",
-                [
-                    STATUS_ON_TIME,
-                    STATUS_LATE,
-                    STATUS_MISSED,
-                ],
-                index=default_index,
-                horizontal=True,
-                key=f"status_{selected_day}_{prayer}",
-                label_visibility="collapsed",
-            )
-
-            if st.button(
-                "💾 حفظ التسجيل",
-                key=f"save_{selected_day}_{prayer}",
-                use_container_width=True,
-            ):
-
-                try:
-
-                    save_log(
-                        logged_user,
-                        selected_day,
-                        prayer,
-                        choice,
-                    )
-
-                    st.success(
-                        f"اتسجلت {prayer}: {choice} "
-                        f"— {POINTS[choice]} نقاط."
-                    )
-
-                    st.rerun()
-
-                except Exception as exc:
-
-                    st.error(
-                        f"ماقدرناش نحفظ التسجيل: {exc}"
-                    )
-
-
-# ============================================================
-# 15. صفحة التقارير والإحصائيات
-# ============================================================
-
-elif page == "📊 التقارير والإحصائيات":
-
-    st.header("📊 التقارير والإحصائيات")
-
-    week_choice = st.radio(
-        "اختار الفترة",
-        [
-            "الأسبوع الأول",
-            "الأسبوع الثاني",
-            "كل التحدي",
-        ],
-        horizontal=True,
-    )
-
-    if week_choice == "الأسبوع الأول":
-
-        report_start = challenge_start
-        report_end = week1_end
-        max_points = 175
-
-    elif week_choice == "الأسبوع الثاني":
-
-        report_start = week2_start
-        report_end = challenge_end
-        max_points = 175
-
+    if user_df.empty:
+        st.info("لسه مفيش صلوات مسجلة للشخص ده.")
     else:
-
-        report_start = challenge_start
-        report_end = challenge_end
-        max_points = 350
-
-    person_tabs = st.tabs(
-        [
-            "💚 تقرير يوسف",
-            "💙 تقرير آدم",
-        ]
-    )
-
-    for tab, username in zip(
-        person_tabs,
-        ["youssef", "adam"],
-    ):
-
-        with tab:
-
-            total = points_for_period(
-                data,
-                username,
-                report_start,
-                report_end,
-            )
-
-            done = count_status(
-                data,
-                username,
-                report_start,
-                report_end,
-            )
-
-            missed = count_status(
-                data,
-                username,
-                report_start,
-                report_end,
-                STATUS_MISSED,
-            )
-
-            late = count_status(
-                data,
-                username,
-                report_start,
-                report_end,
-                STATUS_LATE,
-            )
-
-            m1, m2, m3, m4 = st.columns(4)
-
-            m1.metric(
-                "النقاط",
-                f"{total} / {max_points}",
-            )
-
-            m2.metric("صلوات متسجلة", done)
-            m3.metric("صلوات متأخرة", late)
-            m4.metric("صلوات فائتة", missed)
-
-            st.dataframe(
-                report_table(
-                    data,
-                    username,
-                    report_start,
-                    report_end,
-                ),
-                use_container_width=True,
-                hide_index=True,
-            )
-
-    csv = (
-        report_table(
-            data,
-            logged_user,
-            report_start,
-            report_end,
+        daily = (
+            user_df.groupby("prayer_date")["points"]
+            .sum()
+            .reset_index()
+            .sort_values("prayer_date")
         )
-        .to_csv(index=False)
-        .encode("utf-8-sig")
-    )
 
-    st.download_button(
-        "⬇️ تحميل تقرير حسابك CSV",
-        data=csv,
-        file_name="prayer_report.csv",
-        mime="text/csv",
-    )
+        daily["التاريخ"] = daily["prayer_date"].astype(str)
 
+        chart_data = daily.set_index("التاريخ")[["points"]]
+        st.bar_chart(chart_data)
 
-# ============================================================
-# 16. صفحة المقارنة
-# ============================================================
+        st.subheader("تفاصيل الصلوات")
 
-elif page == "🏆 مقارنة يوسف وآدم":
+        details = user_df.copy()
+        details["التاريخ"] = details["prayer_date"].astype(str)
+        details["الصلاة"] = details["prayer_name"].map(
+            PRAYERS
+        ).fillna(details["prayer_name"])
 
-    st.header("🏆 مقارنة يوسف وآدم")
-
-    comparison_rows = []
-
-    for username in ["youssef", "adam"]:
-
-        comparison_rows.append(
-            {
-                "الاسم": USERS[username]["name"],
-
-                "الأسبوع الأول": points_for_period(
-                    data,
-                    username,
-                    challenge_start,
-                    week1_end,
-                ),
-
-                "الأسبوع الثاني": points_for_period(
-                    data,
-                    username,
-                    week2_start,
-                    challenge_end,
-                ),
-
-                "الإجمالي": points_for_period(
-                    data,
-                    username,
-                    challenge_start,
-                    challenge_end,
-                ),
-
-                "من إجمالي": 350,
+        details = details.rename(
+            columns={
+                "status": "الحالة",
+                "points": "النقاط",
             }
         )
 
-    comparison = pd.DataFrame(comparison_rows)
+        st.dataframe(
+            details[
+                ["التاريخ", "الصلاة", "الحالة", "النقاط"]
+            ].sort_values("التاريخ", ascending=False),
+            use_container_width=True,
+            hide_index=True,
+        )
+
+        csv_data = details[
+            ["التاريخ", "الصلاة", "الحالة", "النقاط"]
+        ].to_csv(index=False).encode("utf-8-sig")
+
+        st.download_button(
+            "⬇️ تحميل التقرير Excel-compatible CSV",
+            data=csv_data,
+            file_name=f"{report_user}_prayer_report.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+
+
+# ============================================================
+# 17) المقارنة بين الأربعة
+# ============================================================
+
+elif page == "المقارنة":
+
+    st.markdown(
+        """
+        <div class="hero">
+            <h1>🏆 مقارنة التحدي</h1>
+            <p>قارن النقاط بين يوسف وآدم ومي وأحمد.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    comparison_rows = []
+
+    for username, info in USERS.items():
+        user_df = (
+            df[df["username"] == username]
+            if not df.empty
+            else pd.DataFrame()
+        )
+
+        total_points = user_total_points(df, username)
+
+        first_week = (
+            user_df[
+                user_df["prayer_date"] <=
+                CHALLENGE_START + timedelta(days=6)
+            ]["points"].sum()
+            if not user_df.empty
+            else 0
+        )
+
+        second_week = (
+            user_df[
+                user_df["prayer_date"] >=
+                CHALLENGE_START + timedelta(days=7)
+            ]["points"].sum()
+            if not user_df.empty
+            else 0
+        )
+
+        comparison_rows.append({
+            "الاسم": info["name"],
+            "الأسبوع الأول": int(first_week),
+            "الأسبوع الثاني": int(second_week),
+            "إجمالي النقاط": int(total_points),
+        })
+
+    comparison_df = pd.DataFrame(comparison_rows)
 
     st.dataframe(
-        comparison,
+        comparison_df.sort_values(
+            "إجمالي النقاط",
+            ascending=False,
+        ),
         use_container_width=True,
         hide_index=True,
     )
 
-    st.subheader("📈 مقارنة أداء الأسبوعين")
+    st.subheader("إجمالي النقاط")
 
-    st.bar_chart(
-        comparison.set_index("الاسم")[
-            ["الأسبوع الأول", "الأسبوع الثاني"]
-        ]
-    )
+    chart_df = comparison_df.set_index("الاسم")[
+        ["إجمالي النقاط"]
+    ]
 
-    y_total = int(
-        comparison.loc[
-            comparison["الاسم"] == "يوسف",
-            "الإجمالي",
-        ].iloc[0]
-    )
+    st.bar_chart(chart_df)
 
-    a_total = int(
-        comparison.loc[
-            comparison["الاسم"] == "آدم",
-            "الإجمالي",
-        ].iloc[0]
-    )
+    st.subheader("الأسبوع الأول والثاني")
 
-    if y_total > a_total:
+    weekly_chart = comparison_df.set_index("الاسم")[
+        ["الأسبوع الأول", "الأسبوع الثاني"]
+    ]
 
-        st.success("🏆 يوسف متصدر التحدي بالنقاط!")
-
-    elif a_total > y_total:
-
-        st.success("🏆 آدم متصدر التحدي بالنقاط!")
-
-    else:
-
-        st.info("🤝 تعادل بين يوسف وآدم!")
+    st.bar_chart(weekly_chart)
 
 
 # ============================================================
-# 17. صفحة الإعدادات
+# 18) الإعدادات
 # ============================================================
 
-elif page == "⚙️ الإعدادات":
+elif page == "الإعدادات":
 
-    st.header("⚙️ الإعدادات")
-
-    st.markdown("#### الحساب")
-
-    st.write(
-        f"أنت مسجل الدخول باسم **{my_name}**."
+    st.markdown(
+        """
+        <div class="hero">
+            <h1>⚙️ الإعدادات</h1>
+            <p>معلومات حسابك والتحدي.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
-    st.markdown("#### المدينة ومواقيت الصلاة")
+    st.write(f"**اسم الحساب:** {current_name}")
+    st.write(f"**اسم المستخدم:** {current_user}")
+    st.write(f"**بداية التحدي:** {CHALLENGE_START}")
+    st.write(f"**نهاية التحدي:** {CHALLENGE_END}")
 
-    st.write("المدينة: **القاهرة، مصر**.")
+    st.divider()
 
-    st.write(
-        "طريقة الحساب: الهيئة المصرية العامة للمساحة."
+    st.subheader("نظام النقاط")
+
+    st.write("🟢 الصلاة في وقتها: 5 نقاط")
+    st.write("🟡 الصلاة متأخرة: 3 نقاط")
+    st.write("🔴 لم أصلِّ: 0 نقاط")
+
+    st.divider()
+
+    st.subheader("التذكيرات")
+
+    st.info(
+        "التطبيق الحالي يعرض ويسجل الصلوات ومواعيدها. "
+        "الإشعارات التي تصل للموبايل حتى لو التطبيق مقفول "
+        "تحتاج إعداد خدمة إشعارات خارجية ومجدول يعمل باستمرار."
     )
 
-    st.markdown("#### نظام النقاط")
+    st.divider()
 
-    st.write(
-        "- الصلاة في وقتها: 5 نقاط\n"
-        "- الصلاة المتأخرة: 3 نقاط\n"
-        "- الصلاة الفائتة: 0 نقطة"
-    )
-
-    st.markdown("#### التنبيهات")
-
-    st.warning(
-        "التنبيه داخل صفحة الويب لا يضمن وصول إشعار "
-        "بعد قفل التطبيق أو إغلاق المتصفح. "
-        "الإشعارات في الخلفية تحتاج خدمة إشعارات "
-        "وسيرفر مجدول يعمل باستمرار."
-    )
-
-    st.caption(
-        "هنقدر نضيف إشعارات حقيقية للموبايل "
-        "في خطوة منفصلة."
-    )
+    if st.button("تحديث البيانات", use_container_width=True):
+        fetch_all_logs.clear()
+        st.rerun()
 
 
 # ============================================================
-# 18. التذييل
+# 19) نهاية التطبيق
 # ============================================================
 
-st.divider()
-
-st.markdown(
-    """
-    <div class="hero">
-        <h1>🌙 ربنا يثبتكم</h1>
-        <p>
-            النقاط للتشجيع والمتابعة،
-            والأهم المحافظة على الصلاة وصدق النية.
-        </p>
-        <p>
-            اللهم أعنّا على ذكرك وشكرك وحسن عبادتك 🤲
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+st.sidebar.divider()
+st.sidebar.caption("ربنا يتقبل منكم جميعاً ❤️")
